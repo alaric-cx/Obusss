@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OBUSSS Administrator Password Reset</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:24px;display:grid;place-items:center;background:#f2f5f2;color:#17231c;font-family:Arial,sans-serif}
+    main{width:min(100%,440px);background:#fff;border:1px solid #dce5dc;border-radius:18px;padding:28px;box-shadow:0 12px 36px #183b2418}
+    h1{font-size:23px;margin:0 0 8px;color:#174b32}
+    p{line-height:1.5;color:#536258}
+    label{display:block;font-weight:700;margin:18px 0 7px}
+    input{width:100%;padding:14px;border:1px solid #b9c8bd;border-radius:9px;font-size:16px}
+    button{width:100%;margin-top:18px;padding:14px;border:0;border-radius:9px;background:#176b43;color:white;font-size:16px;font-weight:700}
+    button:disabled{opacity:.55}
+    #status{margin-top:16px;padding:12px;border-radius:9px;background:#f1f5f1;white-space:pre-wrap}
+    .small{font-size:13px}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+<main>
+  <h1>OBUSSS Administrator</h1>
+  <p>Set a new password for your administrator account.</p>
+  <form id="resetForm">
+    <label for="password">New password</label>
+    <input id="password" type="password" minlength="8" autocomplete="new-password" required placeholder="At least 8 characters">
+    <label for="confirm">Confirm new password</label>
+    <input id="confirm" type="password" minlength="8" autocomplete="new-password" required placeholder="Enter it again">
+    <button id="submitBtn" type="submit">Update password</button>
+  </form>
+  <div id="status" role="status">Open this page using the password-reset link sent by Supabase. If you opened it directly, request a fresh reset email first.</div>
+  <p class="small">For your security, do not share this page's recovery link or your new password with anyone.</p>
+</main>
+<script>
+(() => {
+  const SUPABASE_URL = "https://pkswcbbzverwggfmgiuu.supabase.co";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_oJbXe0rWhtHUwPj8uw4zvg_3AZox4Ui";
+  const statusBox = document.getElementById("status");
+  const form = document.getElementById("resetForm");
+  const button = document.getElementById("submitBtn");
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+    auth: { autoRefreshToken: true, persistSession: true, detectSessionInUrl: true }
+  });
+
+  async function checkRecoverySession() {
+    const params = new URLSearchParams(window.location.hash.slice(1));
+    const isRecovery = params.get("type") === "recovery";
+    const { data, error } = await client.auth.getSession();
+    if (error) {
+      statusBox.textContent = "Could not verify the recovery session. Request a fresh reset email and open its link again.";
+      return;
+    }
+    if (data.session) {
+      statusBox.textContent = "Recovery link accepted. Enter and confirm your new password.";
+      return;
+    }
+    if (isRecovery) {
+      statusBox.textContent = "The recovery link was detected, but its session could not be confirmed. It may have expired. Request a fresh reset email.";
+    }
+  }
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const password = document.getElementById("password").value;
+    const confirm = document.getElementById("confirm").value;
+    if (password.length < 8) {
+      statusBox.textContent = "Use at least 8 characters.";
+      return;
+    }
+    if (password !== confirm) {
+      statusBox.textContent = "The passwords do not match.";
+      return;
+    }
+    button.disabled = true;
+    statusBox.textContent = "Updating password…";
+    const { error } = await client.auth.updateUser({ password });
+    if (error) {
+      statusBox.textContent = "Password update failed: " + error.message + "\nRequest a fresh recovery email if the link has expired.";
+      button.disabled = false;
+      return;
+    }
+    statusBox.textContent = "Password updated successfully. You can now return to the OBUSSS portal and sign in with your new password.";
+    form.reset();
+    await client.auth.signOut();
+    button.disabled = false;
+    history.replaceState(null, "", window.location.pathname);
+  });
+
+  checkRecoverySession();
+})();
+</script>
+</body>
+</html>
